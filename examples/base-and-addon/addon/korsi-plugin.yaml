@@ -1,0 +1,28 @@
+# An add-on: a plugin built on another plugin (plugin API 1.11, ADR-0133).
+# `requires` names the base and each interface of it this plugin uses. Korsi installs it only where
+# the base is installed, acting and compatible, and refuses anything not named here.
+schema: korsi.plugin/v1
+id: com.example.notes-export
+publisher: example
+version: 0.1.0
+plugin_api: ">=1.11,<2.0"
+type: tool_module
+names:
+  fa: خروجی یادداشت‌ها
+  en: Notes export
+summary:
+  fa: یادداشت‌های افزونهٔ «یادداشت‌ها» را به متن Markdown تبدیل می‌کند.
+  en: Turns the notes of the Notes plugin into Markdown text.
+
+runtime:
+  placement: external
+  base_url: https://notes-export.example.com
+
+requires:
+  - plugin: com.example.notes
+    # The base versions this plugin works with.
+    version: ">=1.0,<2.0"
+    records: [note]            # reads the base's notes
+    operations: [summarize]    # asks the base for a summary
+    events: [note_saved]       # hears `base.note_saved`
+    fills: [exporter]          # answers the base's `exporter` socket

@@ -19,6 +19,7 @@ Amount = str | float
 ConnectionCapability = Literal["mail", "calendar", "calendar_attendees"]
 ConnectionFieldKind = Literal["text", "email", "url", "number", "boolean", "password"]
 DataEgress = Literal["none", "publisher", "third_party"]
+DatabaseEngine = Literal["postgresql"]
 ExtensionPoint = Literal["record.panel", "desk.widget", "meeting.live.panel"]
 FeedMatch = Literal["source_key", "personnel_number", "email"]
 FeedOnMissing = Literal["keep", "mark"]
@@ -80,6 +81,31 @@ class DataHandling(TypedDict):
     location: NotRequired[str | None]
 
 
+class DatabaseSpec(TypedDict):
+    """A private database of the plugin's own, one per installation (ADR-0137)."""
+
+    engine: NotRequired[DatabaseEngine]
+    size_mb: NotRequired[int]
+
+
+class ExtensibleSpec(TypedDict):
+    """What a base plugin opens to plugins built on it. The section being there at all is the"""
+
+    records: NotRequired[list[str]]
+    operations: NotRequired[list[OperationSpec]]
+    events: NotRequired[list[ExtensionEventSpec]]
+    sockets: NotRequired[list[SocketSpec]]
+
+
+class ExtensionEventSpec(TypedDict):
+    """Something a base announces to the plugins built on it."""
+
+    key: str
+    names: LocalizedText
+    description: NotRequired[LocalizedText | None]
+    payload_schema: NotRequired[dict[str, Any] | None]
+
+
 class FeedPersonField(TypedDict):
     """A field of the row that names a colleague. Korsi resolves it by its matching rule and the"""
 
@@ -116,6 +142,16 @@ class LocalizedText(TypedDict):
     fa: NotRequired[str | None]
     en: NotRequired[str | None]
     ar: NotRequired[str | None]
+
+
+class OperationSpec(TypedDict):
+    """One thing that may be asked through an interface: its name, and the shape of what goes in"""
+
+    key: str
+    names: LocalizedText
+    description: NotRequired[LocalizedText | None]
+    input_schema: NotRequired[dict[str, Any]]
+    output_schema: NotRequired[dict[str, Any] | None]
 
 
 class OutputSpec(TypedDict):
@@ -189,6 +225,8 @@ class PluginManifest(TypedDict):
     plans: NotRequired[list[PlanSpec]]
     slots: NotRequired[SlotSpec]
     support: NotRequired[SupportSpec]
+    extensible: NotRequired[ExtensibleSpec | None]
+    requires: NotRequired[list[RequirementSpec]]
 
 
 class RecordTypeSpec(TypedDict):
@@ -204,6 +242,17 @@ class RecordTypeSpec(TypedDict):
     read_all_permission: NotRequired[str | None]
 
 
+class RequirementSpec(TypedDict):
+    """A base plugin this one is built on: it is installed only where that base is, and reaches it"""
+
+    plugin: str
+    version: NotRequired[str]
+    records: NotRequired[list[str]]
+    operations: NotRequired[list[str]]
+    events: NotRequired[list[str]]
+    fills: NotRequired[list[str]]
+
+
 class RuntimeSpec(TypedDict):
     """Where the plugin's code runs, and how Korsi reaches it (section 17)."""
 
@@ -213,6 +262,7 @@ class RuntimeSpec(TypedDict):
     port: NotRequired[int | None]
     egress: NotRequired[list[str]]
     secrets: NotRequired[list[str]]
+    database: NotRequired[DatabaseSpec | None]
 
 
 class ScopeRequest(TypedDict):
@@ -236,6 +286,15 @@ class SignInSpec(TypedDict):
 
 class SlotSpec(TypedDict):
     provides: NotRequired[list[str]]
+
+
+class SocketSpec(TypedDict):
+    """A contract a base defines and add-ons fill -- a connector to an accounting system, say."""
+
+    key: str
+    names: LocalizedText
+    description: NotRequired[LocalizedText | None]
+    operations: list[OperationSpec]
 
 
 class SpecialistInstructions(TypedDict):
@@ -293,6 +352,10 @@ __all__ = [
     "ConnectionSpec",
     "DataEgress",
     "DataHandling",
+    "DatabaseEngine",
+    "DatabaseSpec",
+    "ExtensibleSpec",
+    "ExtensionEventSpec",
     "ExtensionPoint",
     "FeedMatch",
     "FeedOnMissing",
@@ -301,6 +364,7 @@ __all__ = [
     "FeedUpsert",
     "FieldSpec",
     "LocalizedText",
+    "OperationSpec",
     "OutputKind",
     "OutputRecipients",
     "OutputSpec",
@@ -319,12 +383,14 @@ __all__ = [
     "RecordFieldKind",
     "RecordTypeSpec",
     "RecordVisibility",
+    "RequirementSpec",
     "RuntimeSpec",
     "ScopeRequest",
     "ServiceSpec",
     "SignInKind",
     "SignInSpec",
     "SlotSpec",
+    "SocketSpec",
     "SpecialistInstructions",
     "SpecialistSpec",
     "SupportSpec",

@@ -5,7 +5,7 @@ signature check, its lifecycle rules or its Bridge again — and gets one of the
 
 | Package | For | What it gives |
 |---|---|---|
-| [`korsi-plugin`](python) (Python) | the plugin's server | `KorsiPlugin`: the lifecycle, events (deduplicated; a person's mail events with a handle to read as them), tool calls, action calls (ADR-0080), connection calls (ADR-0067) and a page's caller, each verified, each answering `plugin.unprovisioned` for an installation it has no credential for (ADR-0086); `KorsiClient`, the plugin plane (`/plugin/v1`) typed from Korsi's OpenAPI -- record queries, handed files, Korsi's models, free slots, hosted meetings; the manifest's types; the wallet, exactly; `SQLiteEventLog` |
+| [`korsi-plugin`](python) (Python) | the plugin's server | `KorsiPlugin`: the lifecycle, events (deduplicated; a person's mail events with a handle to read as them), tool calls, action calls (ADR-0080), connection calls (ADR-0067), calls Korsi carries from another plugin (ADR-0133) and a page's caller, each verified, each answering `plugin.unprovisioned` for an installation it has no credential for (ADR-0086); `KorsiClient`, the plugin plane (`/plugin/v1`) typed from Korsi's OpenAPI -- record queries, handed files, Korsi's models, free slots, hosted meetings; the manifest's types; the wallet, exactly; `SQLiteEventLog` |
 | [`@korsi/plugin`](packages/plugin) (Node, TypeScript) | the plugin's server | the same surface as `korsi-plugin`, through the egress proxy when one is set, but no durable event log of its own: bring an `EventLog` |
 | [`@korsi/bridge`](packages/bridge) | the plugin's pages | the Bridge protocol (`korsi-bridge/1`) as types -- Korsi's forms for proposals, its file picker, showing a Korsi page or the plugin's own app, the live room's push; finding the Korsi that frames the page and loading its runtime; calling the plugin's own server as the person, its lost credential given again |
 | [`@korsi/plugin-ui`](packages/plugin-ui) | the plugin's pages, any framework | Korsi's theme as CSS variables; Korsi's typefaces; dates and digits as the organization writes them (Jalali, Persian digits) through `Intl`; `mountKorsiPage` |
@@ -74,6 +74,58 @@ from GitHub needs nothing more.
 
 Without a Korsi checkout beside this one, the Bridge's test against Korsi's own runtime is skipped;
 point `KORSI_BRIDGE_RUNTIME` at a copy of any Korsi's `/sdk/korsi-bridge.js` to run it.
+
+## Plugin API 1.12: a private database for a plugin Korsi runs
+
+A plugin with `placement: instance` may declare `runtime.database: {engine: postgresql, size_mb}`
+(ADR-0137). Each installation gets one PostgreSQL database and one role of its own beside its
+container, handed over as `KORSI_DATABASE_URL` (without the password), `KORSI_DATABASE_PASSWORD`
+and `KORSI_DATABASE_QUOTA_BYTES`. `database_url()` / `databaseUrl()` join the first two for a
+driver; `database_quota_bytes()` / `databaseQuotaBytes()` read the third. The plugin connects
+directly; nothing crosses the plane. A release that newly asks for a database waits for the
+organization's administrator, like one asking for a new scope.
+
+## Plugin API 1.11: a plugin built on another, and plugin development mode
+
+**A plugin built on another plugin** (ADR-0133). A base plugin opens record types, operations,
+events and sockets in its manifest's `extensible` section; an add-on names the base and what it uses
+of it in `requires`. Nothing goes from plugin to plugin: both ends call Korsi.
+
+| | Python | Node |
+|---|---|---|
+| An add-on: its bases and how each stands here | `list_bases()` | `listBases()` |
+| An add-on: the base's records | `list_base_records()`, `iter_base_records()`, `get_base_record()` | `listBaseRecords()`, `iterBaseRecords()`, `getBaseRecord()` |
+| An add-on: ask the base for an operation | `call_base_operation(plugin_id, key, {"input": ...})` | `callBaseOperation(pluginId, key, { input })` |
+| A base: announce an event | `announce_event({"key", "payload"})` | `announceEvent({ key, payload })` |
+| A base: who fills a socket, and ask one | `socket_fillers(key)`, `call_socket(key, {"plugin", "operation", "input"})` | `socketFillers(key)`, `callSocket(key, { plugin, operation, input })` |
+| A base receives `POST /korsi/extension/operations/{key}` | `KorsiPlugin.operation_call(key, body, signature)` | `operationCall(key, body, signature)` |
+| An add-on receives `POST /korsi/extension/sockets/{socket}/{operation}` | `KorsiPlugin.socket_call(socket, operation, body, signature)` | `socketCall(socket, operation, body, signature)` |
+
+The seven client methods are generated from Korsi's document like every other route. The two
+deliveries are verified with the receiving installation's signing secret exactly as a tool call is,
+and parsed into a `CarriedCall`: `operation`, `input`, `caller` (the other plugin's id, installation
+and version), `user_id` and `handle` when a person is behind the call (both `None`/`null` when the
+plugin itself asks), `permissions`, `api_base`, `locale`, and for a socket call `base` and `socket`.
+Answer `{"output": {...}}` within ten seconds. An add-on hears a base's event in its ordinary event
+stream -- the webhook and `GET /events` -- as the topic `base.<event key>` (`BASE_EVENT_PREFIX`)
+with `data: {base, payload}`. Korsi's refusals to branch on are in `Code`: `plugin.base_missing`,
+`plugin.base_inactive`, `plugin.base_incompatible`, `plugin.base_not_declared`,
+`plugin.interface_unknown`, `plugin.interface_invalid` and `plugin.extension_call_failed`.
+
+The examples to copy from:
+
+| Example | What it is |
+|---|---|
+| [`examples/base-and-addon`](examples/base-and-addon) | A base and an add-on: two manifests Korsi's reader accepts and a Python server sketch for each |
+| [`finance-management/examples/book-sample`](https://github.com/korsi-v2/finance-management/tree/main/examples/book-sample) (in the finance plugin's repository) | A connector to an accounting book, filling the finance plugin's `accounting_book` socket: a test book in memory answering all ten operations within the carrier's limits, with tests. The template for event teams connecting another accounting system |
+
+**Plugin development mode** (ADR-0132) needs nothing new from the SDK: in an organization Korsi's
+operators put in the mode, a team loads its own manifest from the store page with no review,
+installs it for development, reads the credential once from the installation's page and hands it to
+`KorsiPlugin.register(...)`, as a development installation always did. What such a release spends on
+Korsi's paid services comes out of the organization's development budget; when it is used up Korsi
+answers `402 plugin.dev_budget_spent` (`Code.DEV_BUDGET_SPENT`, `Code.devBudgetSpent`). The steps are
+in the developer guide.
 
 ## Two rules the packages are built around
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "Korsi plugin API",
     "description": "``/plugin/v1`` -- the plugin plane: what an installed plugin calls (section 9).\n\n**Its own plane, with its own contract.** ``/api/v1`` changes with every release of the web app and\nis not a promise to anybody outside this repository; this plane is versioned, documented in its own\nOpenAPI (``/plugin/v1/openapi.json``) and kept compatible for a major version. It is also the only\nplace a plugin can write: its own records, its proposals, its sources and its wallet.\n\n**The organization's data is here too** (:mod:`.data`, ADR-0062): its structure, cases, actions,\ndecisions, meetings, documents, calendar and memory, read through the domains' own reads with the\nplugin's principal -- so an organization's plugin reads what the organization lets a plugin read,\nand a plugin on a person's behalf reads no more than that person. Korsi's MCP server serves the\nsame reads as tools, with the same credential, for a plugin that thinks in tools.\n\n**Who is calling** is :mod:`.calling`'s.\n\n**Budgets.** Every route spends one request from one of the installation's five budgets -- reads,\nwrites, sources, proposals, models (:mod:`.limits`) -- before it opens a session, and past one it\nis answered ``429`` with ``Retry-After``.\n",
-    "version": "1.10"
+    "version": "1.12"
   },
   "paths": {
     "/plugin/v1/installation": {
@@ -3910,6 +3910,737 @@
           }
         }
       }
+    },
+    "/plugin/v1/bases": {
+      "get": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "The plugins I am built on, and how each stands here",
+        "description": "One entry per ``requires`` of the manifest: whether the base is ``ready``, ``missing``,\n``inactive`` or ``incompatible`` in this organization, the version installed, and the\ninterfaces of it this installation may use now.",
+        "operationId": "list_bases_plugin_v1_bases_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasePage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/bases/{plugin_id}/records/{type_key}": {
+      "get": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Records of my base, of a type it opened",
+        "description": "On a person's behalf: the records that person may read. As the plugin itself: only\nrecords the whole organization sees. ``403 plugin.base_not_declared`` for a base or a type\nthe manifest's ``requires`` does not name; ``409`` ``plugin.base_missing``,\n``plugin.base_inactive`` or ``plugin.base_incompatible`` when the base cannot be relied\non now.",
+        "operationId": "list_base_records_plugin_v1_bases__plugin_id__records__type_key__get",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9-]{0,62}(\\.[a-z][a-z0-9-]{0,62}){1,5}$",
+              "title": "Plugin Id"
+            }
+          },
+          {
+            "name": "type_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "title": "Type Key"
+            }
+          },
+          {
+            "name": "case_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the title.",
+              "title": "Query"
+            },
+            "description": "Words in the title."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "resource.conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/bases/{plugin_id}/records/{type_key}/{external_id}": {
+      "get": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "One record of my base, by the base's own id for it",
+        "operationId": "get_base_record_plugin_v1_bases__plugin_id__records__type_key___external_id__get",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9-]{0,62}(\\.[a-z][a-z0-9-]{0,62}){1,5}$",
+              "title": "Plugin Id"
+            }
+          },
+          {
+            "name": "type_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "title": "Type Key"
+            }
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "External Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "resource.conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/bases/{plugin_id}/operations/{key}": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Ask my base to do something it opened as an operation",
+        "description": "Korsi checks ``input`` against the operation's ``input_schema``, calls the base at\n``/korsi/extension/operations/{key}`` and carries back its ``output``. With a person behind\nthe call the base is told who, and given a handle for that person. ``422\nplugin.interface_invalid`` for an input that does not fit; ``502\nplugin.extension_call_failed`` when the base did not answer usefully.",
+        "operationId": "call_base_operation_plugin_v1_bases__plugin_id__operations__key__post",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9-]{0,62}(\\.[a-z][a-z0-9-]{0,62}){1,5}$",
+              "title": "Plugin Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionCall"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionAnswer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "resource.conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "request.invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "provider.unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/extension/events": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Announce one of my events to the plugins built on me",
+        "description": "Each installed plugin that named this event in its ``requires`` hears it in its own\nevent stream, as topic ``base.<key>`` with ``data.base`` and ``data.payload``. The payload\nis small -- at most 8,000 bytes -- and fits the event's ``payload_schema`` when it has\none. Delivered at least once, like every event.",
+        "operationId": "announce_event_plugin_v1_extension_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnounceEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAnnounced"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "request.invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/extension/sockets/{key}": {
+      "get": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "The installed plugins that fill one of my sockets",
+        "operationId": "socket_fillers_plugin_v1_extension_sockets__key__get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocketFillers"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/extension/sockets/{key}/calls": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Ask a plugin that fills one of my sockets",
+        "description": "Korsi checks ``input`` against the socket operation's ``input_schema``, calls the\nadd-on named in ``plugin`` at ``/korsi/extension/sockets/{key}/{operation}`` and carries\nback its ``output``. ``404 plugin.interface_unknown`` when no installed, approved, acting\nadd-on by that name fills the socket.",
+        "operationId": "call_socket_plugin_v1_extension_sockets__key__calls_post",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 48,
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocketCall"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionAnswer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "request.invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "provider.unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4453,6 +5184,38 @@
         "title": "AdvanceStage",
         "description": "Move the case to another stage — the next one unless ``to_stage_key`` names a different one.\n\n**The gate is soft (ADR-0027).** Moving forward while the current stage has required checklist\nitems not ticked, or required work still open (ADR-0048), is refused unless ``override_reason``\nsays why it is right to go on anyway. With a reason it proceeds, and the reason and what was\nunmet are written to the timeline. Moving back needs no reason: returning to an earlier stage is\na correction, not a shortcut. Documents never hold a stage back (ADR-0031).\n\n**Entering a stage creates the work it plans** (ADR-0048), in this command's transaction, as the\nadvance dialog previewed it: ``planned_overrides`` carries what the person changed — a task left\nout, another owner, another date. ``carry_over`` moves open work of the stage being left into\nthe new one, completes it, or cancels it with ``cancel_reason``. Work completed in the same move\nno longer holds the stage it is leaving."
       },
+      "AnnounceEvent": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "AnnounceEvent",
+        "description": "A base announces something to the plugins built on it."
+      },
       "Authority": {
         "type": "string",
         "enum": [
@@ -4461,6 +5224,108 @@
         ],
         "title": "Authority",
         "description": "Whose authority a plugin request carries (section 8)."
+      },
+      "BasePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BaseView"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "BasePage"
+      },
+      "BaseReadiness": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "missing",
+          "inactive",
+          "incompatible"
+        ],
+        "title": "BaseReadiness",
+        "description": "Where a base plugin stands for a plugin built on it, in one organization."
+      },
+      "BaseView": {
+        "properties": {
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "version_range": {
+            "type": "string",
+            "title": "Version Range"
+          },
+          "installed_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Version"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/BaseReadiness"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "records": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Records",
+            "default": []
+          },
+          "operations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Operations",
+            "default": []
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          },
+          "fills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fills",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugin_id",
+          "version_range",
+          "readiness"
+        ],
+        "title": "BaseView",
+        "description": "A base this installation is built on, as the plugin itself is told (``GET /bases``)."
       },
       "BlockerStatus": {
         "type": "string",
@@ -7039,6 +7904,24 @@
         "title": "EntryKind",
         "description": "Where a row on the calendar came from.\n\nLoad-bearing rather than decorative: an ``EVENT`` is the calendar's own record and opens its\neditor, while every other kind is a date belonging to something else and opens that object's\npage. Collapsing them would mean a click whose destination depends on data the client cannot\nsee.\n\n``EVENT`` was ``provider_event`` while the events were somebody else's.\n\nNever stored and never constrained in the database: it is computed per read, so adding a kind\nis a value here and nothing else."
       },
+      "EventAnnounced": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "listeners": {
+            "type": "integer",
+            "title": "Listeners",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "EventAnnounced"
+      },
       "EventStatus": {
         "type": "string",
         "enum": [
@@ -7048,6 +7931,38 @@
         ],
         "title": "EventStatus",
         "description": "Where an event stands.\n\n``CANCELLED`` is why an enum earns its place over a boolean. A cancelled meeting is not a\ndeleted one: the slot was taken, somebody may have planned around it, and the honest thing to\nshow is a cancelled entry rather than an empty afternoon. Deleting the row asserts it never\nexisted."
+      },
+      "ExtensionAnswer": {
+        "properties": {
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "output": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Output"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugin_id"
+        ],
+        "title": "ExtensionAnswer",
+        "description": "What the other plugin answered, as Korsi carried it back."
+      },
+      "ExtensionCall": {
+        "properties": {
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExtensionCall",
+        "description": "What one plugin asks of another through an interface."
       },
       "ExtractionState": {
         "type": "string",
@@ -11769,6 +12684,81 @@
         ],
         "title": "SkipReason",
         "description": "Why a change on a confirmed card was not attempted."
+      },
+      "SocketCall": {
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Plugin"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plugin",
+          "operation"
+        ],
+        "title": "SocketCall",
+        "description": "A base asks the add-on that fills one of its sockets."
+      },
+      "SocketFiller": {
+        "properties": {
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "names": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugin_id",
+          "names",
+          "version",
+          "ready"
+        ],
+        "title": "SocketFiller",
+        "description": "An installed add-on that fills one of this plugin's sockets."
+      },
+      "SocketFillers": {
+        "properties": {
+          "socket": {
+            "type": "string",
+            "title": "Socket"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SocketFiller"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "socket"
+        ],
+        "title": "SocketFillers"
       },
       "SourceConsent": {
         "properties": {

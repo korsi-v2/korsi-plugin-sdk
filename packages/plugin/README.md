@@ -93,7 +93,16 @@ doubles; `expectedVersion` guards against a lost update).
 out: the egress proxy it names in `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`. The SDK reaches Korsi
 through that proxy whenever one is set (undici's `EnvHttpProxyAgent`; `createKorsiFetch` is the same
 `fetch` for the plugin's own calls out). Keep installations in memory and everything durable in the
-plugin's records.
+plugin's records -- or, from plugin API 1.12, in a private database of its own.
+
+**A private database.** A plugin Korsi runs may ask for one in its manifest, `runtime.database:
+{ size_mb: 1024 }`: each installation gets one PostgreSQL database and one role beside its
+container, which no other installation or plugin can reach (Korsi's ADR-0137). `databaseUrl()`
+joins `KORSI_DATABASE_URL` and `KORSI_DATABASE_PASSWORD` for a driver (`new pg.Pool({
+connectionString: databaseUrl(), max: 5 })`), `databaseQuotaBytes()` reads the quota. The role holds
+at most ten connections; past its quota the database is read-only for new sessions until it is back
+under nine tenths. It is backed up with the instance and dropped thirty days after the plugin is
+removed. What Korsi, Korsyar or another plugin must see is still a record or a proposal.
 
 ## Action tools
 
@@ -292,6 +301,47 @@ that matters.
 (`transcript_withheld`) unless the plugin holds `meetings.transcript.read` and, for a restricted
 meeting, hosts it; `korsi_analysis_text` needs `meetings.transcript.read` too.
 
+
+## A plugin built on another plugin (plugin API 1.11)
+
+A base opens interfaces in its manifest's `extensible` section; an add-on names them in `requires`
+(ADR-0133). Both ends call Korsi, never each other.
+
+```ts
+// The add-on, asking Korsi about its base.
+const bases = await korsi.listBases(); // readiness: ready | missing | inactive | incompatible
+for await (const note of korsi.iterBaseRecords('com.example.notes', 'note')) {
+  // ...
+}
+const note = await korsi.getBaseRecord('com.example.notes', 'note', 'n1');
+const { output } = await korsi.callBaseOperation('com.example.notes', 'summarize', {
+  input: { note: 'n1' },
+});
+
+// The base, for the plugins built on it.
+await korsi.announceEvent({ key: 'note_saved', payload: { note: 'n1' } }); // at most 8,000 bytes
+const fillers = await korsi.socketFillers('exporter'); // [{ plugin_id, names, version, ready }]
+await korsi.callSocket('exporter', { plugin: fillers.items[0]!.plugin_id, operation: 'render' });
+
+// POST /korsi/extension/operations/{key} -- on the base: an add-on asks for an operation.
+const { installation, call } = await plugin.operationCall(key, rawBody, signature);
+// POST /korsi/extension/sockets/{socket}/{operation} -- on the add-on: its base asks.
+const asked = await plugin.socketCall(socket, operation, rawBody, signature);
+const asPerson = plugin.client(installation, call.handle ?? undefined); // or as the plugin itself
+// answer { output: {...} } within ten seconds
+```
+
+`call` is a `CarriedCall`: `operation`, `input` (already checked against the interface's
+`input_schema`), `caller` (`pluginId`, `installationId`, `version`), `userId` and `handle` -- the
+person behind the call *in this installation*, or `null` for both when the other plugin asks as
+itself -- `permissions`, `apiBase`, `locale`, and for a socket call `base` and `socket`. Both helpers
+refuse a body that names another operation or socket than the address (`MalformedRequest`), and
+throw `Unprovisioned` for an installation the plugin has no credential for. An add-on hears a base's
+event through `plugin.event(...)` like any other, as the topic `base.<event key>`
+(`BASE_EVENT_PREFIX`) with `data: { base, payload }`. The refusals are `Code.baseMissing`,
+`baseInactive`, `baseIncompatible`, `baseNotDeclared`, `interfaceUnknown`, `interfaceInvalid` and
+`extensionCallFailed`. A pair to copy from is in
+[`examples/base-and-addon`](../../examples/base-and-addon).
 
 ## Feeds: the organization's own systems writing your records (plugin API 1.8)
 

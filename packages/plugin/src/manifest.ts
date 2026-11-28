@@ -16,6 +16,7 @@ export type Amount = string | number;
 export type ConnectionCapability = "mail" | "calendar" | "calendar_attendees";
 export type ConnectionFieldKind = "text" | "email" | "url" | "number" | "boolean" | "password";
 export type DataEgress = "none" | "publisher" | "third_party";
+export type DatabaseEngine = "postgresql";
 export type ExtensionPoint = "record.panel" | "desk.widget" | "meeting.live.panel";
 export type FeedMatch = "source_key" | "personnel_number" | "email";
 export type FeedOnMissing = "keep" | "mark";
@@ -73,6 +74,28 @@ export interface DataHandling {
   location?: string | null;
 }
 
+/** A private database of the plugin's own, one per installation (ADR-0137). */
+export interface DatabaseSpec {
+  engine?: DatabaseEngine;
+  size_mb?: number;
+}
+
+/** What a base plugin opens to plugins built on it. The section being there at all is the */
+export interface ExtensibleSpec {
+  records?: Array<string>;
+  operations?: Array<OperationSpec>;
+  events?: Array<ExtensionEventSpec>;
+  sockets?: Array<SocketSpec>;
+}
+
+/** Something a base announces to the plugins built on it. */
+export interface ExtensionEventSpec {
+  key: string;
+  names: LocalizedText;
+  description?: LocalizedText | null;
+  payload_schema?: Record<string, unknown> | null;
+}
+
 /** A field of the row that names a colleague. Korsi resolves it by its matching rule and the */
 export interface FeedPersonField {
   field: string;
@@ -105,6 +128,15 @@ export interface LocalizedText {
   fa?: string | null;
   en?: string | null;
   ar?: string | null;
+}
+
+/** One thing that may be asked through an interface: its name, and the shape of what goes in */
+export interface OperationSpec {
+  key: string;
+  names: LocalizedText;
+  description?: LocalizedText | null;
+  input_schema?: Record<string, unknown>;
+  output_schema?: Record<string, unknown> | null;
 }
 
 /** One output of a connection: what the secretary may send out through it, and when. */
@@ -173,6 +205,8 @@ export interface PluginManifest {
   plans?: Array<PlanSpec>;
   slots?: SlotSpec;
   support?: SupportSpec;
+  extensible?: ExtensibleSpec | null;
+  requires?: Array<RequirementSpec>;
 }
 
 /** A record type the plugin keeps in Korsi (section 10). */
@@ -187,6 +221,16 @@ export interface RecordTypeSpec {
   read_all_permission?: string | null;
 }
 
+/** A base plugin this one is built on: it is installed only where that base is, and reaches it */
+export interface RequirementSpec {
+  plugin: string;
+  version?: string;
+  records?: Array<string>;
+  operations?: Array<string>;
+  events?: Array<string>;
+  fills?: Array<string>;
+}
+
 /** Where the plugin's code runs, and how Korsi reaches it (section 17). */
 export interface RuntimeSpec {
   placement: Placement;
@@ -195,6 +239,7 @@ export interface RuntimeSpec {
   port?: number | null;
   egress?: Array<string>;
   secrets?: Array<string>;
+  database?: DatabaseSpec | null;
 }
 
 export interface ScopeRequest {
@@ -216,6 +261,14 @@ export interface SignInSpec {
 
 export interface SlotSpec {
   provides?: Array<string>;
+}
+
+/** A contract a base defines and add-ons fill -- a connector to an accounting system, say. */
+export interface SocketSpec {
+  key: string;
+  names: LocalizedText;
+  description?: LocalizedText | null;
+  operations: Array<OperationSpec>;
 }
 
 /** A specialist's instructions, in the languages Korsi ships; at least one. Longer than a */

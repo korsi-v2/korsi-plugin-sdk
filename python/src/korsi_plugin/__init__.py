@@ -1,7 +1,7 @@
 """The server side of a Korsi plugin.
 
-* :class:`KorsiPlugin` -- the lifecycle, events, tool calls, action calls, connection calls and a
-  page's caller, verified;
+* :class:`KorsiPlugin` -- the lifecycle, events, tool calls, action calls, connection calls,
+  calls Korsi carries from another plugin and a page's caller, verified;
 * :class:`KorsiClient` -- the plugin plane (``/plugin/v1``), typed from Korsi's OpenAPI document;
 * :mod:`korsi_plugin.manifest` -- the manifest's types (``korsi-plugin.yaml``), from Korsi's
   published schema;
@@ -22,6 +22,7 @@ from korsi_plugin.client import (
     KorsiClient,
     Quantity,
 )
+from korsi_plugin.database import database_quota_bytes, database_url
 from korsi_plugin.dedupe import (
     DEFAULT_LEASE_SECONDS,
     ClaimStatus,
@@ -32,9 +33,13 @@ from korsi_plugin.dedupe import (
 from korsi_plugin.deliveries import (
     ACTION_DEADLINE_SECONDS,
     ACTIONS_PATH,
+    BASE_EVENT_PREFIX,
     CALENDAR,
     CONNECTIONS_PATH,
     EVENTS_PATH,
+    EXTENSION_DEADLINE_SECONDS,
+    EXTENSION_OPERATIONS_PATH,
+    EXTENSION_SOCKETS_PATH,
     LIFECYCLE_PATH,
     OUTPUT,
     SIGN_IN,
@@ -42,6 +47,8 @@ from korsi_plugin.deliveries import (
     TOOLS_PATH,
     VERIFY,
     ActionCall,
+    CallingPlugin,
+    CarriedCall,
     ChangeOutcome,
     ConnectionCall,
     Event,
@@ -104,6 +111,7 @@ __version__ = "0.1.0"
 __all__ = [
     "ACTIONS_PATH",
     "ACTION_DEADLINE_SECONDS",
+    "BASE_EVENT_PREFIX",
     "CALENDAR",
     "CONNECTIONS_PATH",
     "CONTENT_TIMEOUT_SECONDS",
@@ -111,6 +119,9 @@ __all__ = [
     "DEFAULT_TOLERANCE_SECONDS",
     "EVENTS_PATH",
     "EVENT_ID_HEADER",
+    "EXTENSION_DEADLINE_SECONDS",
+    "EXTENSION_OPERATIONS_PATH",
+    "EXTENSION_SOCKETS_PATH",
     "INSTALLATION_HEADER",
     "LIFECYCLE_PATH",
     "MODEL_TIMEOUT_SECONDS",
@@ -133,6 +144,8 @@ __all__ = [
     "ActionUnknown",
     "CallReplayed",
     "Caller",
+    "CallingPlugin",
+    "CarriedCall",
     "ChangeOutcome",
     "ClaimStatus",
     "Code",
@@ -173,6 +186,8 @@ __all__ = [
     "__version__",
     "api_base_problem",
     "credential_refused",
+    "database_quota_bytes",
+    "database_url",
     "is_no_active_plan",
     "is_publisher_funds",
     "is_rate_limited",

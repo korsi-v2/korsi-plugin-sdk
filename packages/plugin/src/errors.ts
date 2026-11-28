@@ -149,6 +149,31 @@ export const Code = Object.freeze({
   textUnavailable: 'plugin.text_unavailable',
   /** A meeting this installation does not host: 404. */
   meetingNotHosted: 'plugin.meeting_not_hosted',
+
+  /**
+   * A plugin built on another (plugin API 1.11, ADR-0133). The base is not installed here,
+   * installed and not acting now (suspended -- ask again later), or no longer what the add-on was
+   * built on (`params.reason`: `closed`, `version` or `interface`): 409.
+   */
+  baseMissing: 'plugin.base_missing',
+  baseInactive: 'plugin.base_inactive',
+  baseIncompatible: 'plugin.base_incompatible',
+  /** A base, or an interface of it, the manifest's `requires` does not name: 403. */
+  baseNotDeclared: 'plugin.base_not_declared',
+  /**
+   * No such interface in the plugin's own `extensible` section, or -- for a socket call -- no
+   * installed, approved, acting add-on by that name fills it: 404.
+   */
+  interfaceUnknown: 'plugin.interface_unknown',
+  /** What was sent does not fit the interface's schema; `params.reason` says how: 422. */
+  interfaceInvalid: 'plugin.interface_invalid',
+  /** Korsi carried the call and got no answer it could use from the other plugin: 502. */
+  extensionCallFailed: 'plugin.extension_call_failed',
+  /**
+   * A development release spent the organization's development budget on Korsi's paid services
+   * (ADR-0132): 402. Everything else keeps working; Korsi's operator raises the figure.
+   */
+  devBudgetSpent: 'plugin.dev_budget_spent',
 } as const);
 
 /** Whether `error` is Korsi asking the plugin to slow down; `retryAfter` says how long. */

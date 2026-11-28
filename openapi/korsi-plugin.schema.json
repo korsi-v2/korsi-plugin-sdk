@@ -263,6 +263,120 @@
       "title": "DataHandling",
       "type": "object"
     },
+    "DatabaseEngine": {
+      "description": "The engines Korsi provisions for a plugin's private database (ADR-0137).",
+      "enum": [
+        "postgresql"
+      ],
+      "title": "DatabaseEngine",
+      "type": "string"
+    },
+    "DatabaseSpec": {
+      "additionalProperties": false,
+      "description": "A private database of the plugin's own, one per installation (ADR-0137).\n\nKorsi provisions it beside the installation's container, on the same plugins resource: one\ndatabase and one role for this installation alone, handed to the container as\n``KORSI_DATABASE_URL`` and ``KORSI_DATABASE_PASSWORD``. It is the plugin's working store, not a\nway round records: what Korsi, Korsyar or another plugin must see is still a record or a\nproposal.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/DatabaseEngine",
+          "default": "postgresql"
+        },
+        "size_mb": {
+          "default": 1024,
+          "maximum": 10240,
+          "minimum": 64,
+          "title": "Size Mb",
+          "type": "integer"
+        }
+      },
+      "title": "DatabaseSpec",
+      "type": "object"
+    },
+    "ExtensibleSpec": {
+      "additionalProperties": false,
+      "description": "What a base plugin opens to plugins built on it. The section being there at all is the\npublisher saying \"others may build on this\"; an empty one lets an add-on require the plugin\nand nothing more.\n\nEverything here crosses between two plugins through Korsi, never directly: Korsi checks that\nboth are installed in the same organization, that the add-on's manifest named the interface\nand the organization approved it, and what a person behind the call may see.",
+      "properties": {
+        "records": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Records",
+          "type": "array"
+        },
+        "operations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/OperationSpec"
+          },
+          "maxItems": 30,
+          "title": "Operations",
+          "type": "array"
+        },
+        "events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ExtensionEventSpec"
+          },
+          "maxItems": 30,
+          "title": "Events",
+          "type": "array"
+        },
+        "sockets": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SocketSpec"
+          },
+          "maxItems": 30,
+          "title": "Sockets",
+          "type": "array"
+        }
+      },
+      "title": "ExtensibleSpec",
+      "type": "object"
+    },
+    "ExtensionEventSpec": {
+      "additionalProperties": false,
+      "description": "Something a base announces to the plugins built on it.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payload_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Payload Schema"
+        }
+      },
+      "required": [
+        "key",
+        "names"
+      ],
+      "title": "ExtensionEventSpec",
+      "type": "object"
+    },
     "ExtensionPoint": {
       "description": "Where in Korsi's own pages a plugin may show a panel (section 15).",
       "enum": [
@@ -474,6 +588,54 @@
         }
       },
       "title": "LocalizedText",
+      "type": "object"
+    },
+    "OperationSpec": {
+      "additionalProperties": false,
+      "description": "One thing that may be asked through an interface: its name, and the shape of what goes in\nand what comes back. Korsi checks both against these before it carries either on.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        }
+      },
+      "required": [
+        "key",
+        "names"
+      ],
+      "title": "OperationSpec",
       "type": "object"
     },
     "OutputKind": {
@@ -876,6 +1038,64 @@
       "title": "RecordVisibility",
       "type": "string"
     },
+    "RequirementSpec": {
+      "additionalProperties": false,
+      "description": "A base plugin this one is built on: it is installed only where that base is, and reaches it\nonly through the interfaces named here.",
+      "properties": {
+        "plugin": {
+          "maxLength": 128,
+          "title": "Plugin",
+          "type": "string"
+        },
+        "version": {
+          "default": ">=0.0.0",
+          "maxLength": 60,
+          "title": "Version",
+          "type": "string"
+        },
+        "records": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Records",
+          "type": "array"
+        },
+        "operations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Operations",
+          "type": "array"
+        },
+        "events": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Events",
+          "type": "array"
+        },
+        "fills": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Fills",
+          "type": "array"
+        }
+      },
+      "required": [
+        "plugin"
+      ],
+      "title": "RequirementSpec",
+      "type": "object"
+    },
     "RuntimeSpec": {
       "additionalProperties": false,
       "description": "Where the plugin's code runs, and how Korsi reaches it (section 17).\n\n``external``: the publisher names ``base_url``, its own server, and review approves it.\n``instance``: the publisher names an image by digest and the port it listens on; Korsi runs it\nbeside the instance and gives each installation its own address, so the manifest has no\n``base_url`` -- the address is the installation's, not the plugin's.",
@@ -942,6 +1162,17 @@
           "maxItems": 10,
           "title": "Secrets",
           "type": "array"
+        },
+        "database": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1032,6 +1263,46 @@
         }
       },
       "title": "SlotSpec",
+      "type": "object"
+    },
+    "SocketSpec": {
+      "additionalProperties": false,
+      "description": "A contract a base defines and add-ons fill -- a connector to an accounting system, say.\n\nThe base asks (``POST /plugin/v1/extension/sockets/{key}/calls``) and Korsi carries the call to\nthe add-on that fills it; several add-ons may fill one socket, and the base names which it\nasks. The reverse of an operation, which the add-on asks of the base.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/OperationSpec"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Operations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "names",
+        "operations"
+      ],
+      "title": "SocketSpec",
       "type": "object"
     },
     "SpecialistInstructions": {
@@ -1495,6 +1766,26 @@
     },
     "support": {
       "$ref": "#/$defs/SupportSpec"
+    },
+    "extensible": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExtensibleSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "requires": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RequirementSpec"
+      },
+      "maxItems": 3,
+      "title": "Requires",
+      "type": "array"
     }
   },
   "required": [

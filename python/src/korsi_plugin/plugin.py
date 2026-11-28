@@ -14,6 +14,9 @@ wrong:
   a person confirmed on a card the plugin's specialist prepared (ADR-0080) -- verified, run once per
   change, its answer kept to Korsi's limits;
 * **connection calls** (:meth:`KorsiPlugin.connection_call`): verified, parsed, each answered once;
+* **calls from another plugin** (:meth:`KorsiPlugin.operation_call`,
+  :meth:`KorsiPlugin.socket_call`): what Korsi carries between a base and a plugin built on it
+  (ADR-0133) -- verified, parsed, with the person's handle when somebody is behind the call;
 * **a page's caller** (:meth:`KorsiPlugin.person`): the handle a page sends is checked with Korsi
   before anything is done with it, so a page can never claim to be somebody it is not;
 * **the client** (:meth:`KorsiPlugin.client`): the plugin plane as the installation or as a
@@ -50,6 +53,7 @@ from korsi_plugin.client import DEFAULT_TIMEOUT_SECONDS, Caller, KorsiClient
 from korsi_plugin.dedupe import DEFAULT_LEASE_SECONDS, EventLog, MemoryEventLog
 from korsi_plugin.deliveries import (
     ActionCall,
+    CarriedCall,
     ConnectionCall,
     Event,
     Installation,
@@ -77,8 +81,9 @@ class UnknownInstallation(RequestRejected):
 
 
 class Unprovisioned(UnknownInstallation):
-    """A delivery -- an event, a tool or action call, a connection call, a page's call -- for an
-    installation this plugin has no credential for: usually a plugin with no disk, restarted.
+    """A delivery -- an event, a tool or action call, a connection call, a call from another
+    plugin, a page's call -- for an installation this plugin has no credential for: usually a
+    plugin with no disk, restarted.
 
     409 with ``{"code": "plugin.unprovisioned"}`` in the body: Korsi gives the credential again and
     asks once more (ADR-0086). A page's call comes back through the Bridge, which asks Korsi to do
@@ -607,7 +612,38 @@ class KorsiPlugin:
         self._calls[call.call_id] = now
         return installation, call
 
-    # -- 6. a page's caller ------------------------------------------------------------------------
+    # -- 6. calls from another plugin --------------------------------------------------------------
+
+    async def operation_call(
+        self, key: str, body: bytes, signature: str | None
+    ) -> tuple[Installation, CarriedCall]:
+        """``POST /korsi/extension/operations/{key}``, on a base plugin: a plugin built on this one
+        asks for an operation its ``extensible`` section opened (ADR-0133). Verified and parsed.
+
+        Korsi checked ``call.input`` against the operation's ``input_schema``. Answer
+        ``{"output": {...}}`` within ten seconds. With a person behind the call, read Korsi with
+        ``plugin.client(installation, call.handle)`` -- as that person; with nobody
+        (``call.handle is None``), as the plugin itself. ``call.caller`` names the add-on.
+        """
+        call = CarriedCall.parse_operation(key, read_json(body))
+        installation = await self._known(call.installation_id)
+        verify_signature(installation.signing_secret, body, signature, tolerance=self._tolerance)
+        return installation, call
+
+    async def socket_call(
+        self, socket: str, operation: str, body: bytes, signature: str | None
+    ) -> tuple[Installation, CarriedCall]:
+        """``POST /korsi/extension/sockets/{socket}/{operation}``, on an add-on: the base it is
+        built on asks through a socket this plugin fills (ADR-0133). Verified and parsed.
+
+        ``call.base`` is the base's plugin id; the rest is as :meth:`operation_call`.
+        """
+        call = CarriedCall.parse_socket(socket, operation, read_json(body))
+        installation = await self._known(call.installation_id)
+        verify_signature(installation.signing_secret, body, signature, tolerance=self._tolerance)
+        return installation, call
+
+    # -- 7. a page's caller ------------------------------------------------------------------------
 
     async def person(self, *, authorization: str | None, installation_id: str | None) -> Person:
         """The person a page's request is for, as Korsi vouches for them.

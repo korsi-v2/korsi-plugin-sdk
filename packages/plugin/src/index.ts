@@ -1,8 +1,8 @@
 /**
  * The server side of a Korsi plugin, for Node.
  *
- * - `KorsiPlugin` -- the lifecycle, events, tool calls, action calls, connection calls and a
- *   page's caller, verified;
+ * - `KorsiPlugin` -- the lifecycle, events, tool calls, action calls, connection calls, calls
+ *   Korsi carries from another plugin and a page's caller, verified;
  * - `KorsiClient` -- the plugin plane (`/plugin/v1`), typed from Korsi's OpenAPI document;
  * - `Manifest` -- the manifest's types (`korsi-plugin.yaml`), from Korsi's published schema;
  * - `verifySignature` -- `Korsi-Signature`, for a server that wants only that;
@@ -38,9 +38,13 @@ export { PlaneOperations, type CallOptions } from './operations.js';
 export {
   ACTION_DEADLINE_SECONDS,
   ACTIONS_PATH,
+  BASE_EVENT_PREFIX,
   CALENDAR,
   CONNECTIONS_PATH,
   EVENTS_PATH,
+  EXTENSION_DEADLINE_SECONDS,
+  EXTENSION_OPERATIONS_PATH,
+  EXTENSION_SOCKETS_PATH,
   installationOf,
   LIFECYCLE_PATH,
   MalformedRequest,
@@ -49,6 +53,8 @@ export {
   parseConnectionCall,
   parseEvent,
   parseLifecycle,
+  parseOperationCall,
+  parseSocketCall,
   parseToolCall,
   readJson,
   SIGN_IN,
@@ -57,6 +63,8 @@ export {
   Topic,
   VERIFY,
   type ActionCall,
+  type CallingPlugin,
+  type CarriedCall,
   type ChangeOutcome,
   type ConnectionCall,
   type Installation,
@@ -117,6 +125,13 @@ export {
   type RawBody,
 } from './signature.js';
 export { apiBaseProblem } from './trust.js';
+export {
+  DATABASE_PASSWORD_VARIABLE,
+  DATABASE_QUOTA_VARIABLE,
+  DATABASE_URL_VARIABLE,
+  databaseQuotaBytes,
+  databaseUrl,
+} from './database.js';
 export {
   amountText,
   compareAmounts,

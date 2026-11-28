@@ -1,0 +1,103 @@
+# A base plugin: one that other plugins may build on (plugin API 1.11, ADR-0133).
+# The `extensible` section is the opt-in. Everything in it crosses to an add-on through Korsi,
+# never from one plugin's server to the other's.
+schema: korsi.plugin/v1
+id: com.example.notes
+publisher: example
+version: 1.0.0
+plugin_api: ">=1.11,<2.0"
+type: app_module
+names:
+  fa: یادداشت‌ها
+  en: Notes
+summary:
+  fa: یادداشت‌های مشترک سازمان، که افزونه‌های دیگر می‌توانند روی آن بسازند.
+  en: The organization's shared notes, open to plugins built on it.
+
+runtime:
+  placement: external
+  # In plugin development mode, set a tunnel's address on the installation instead («نشانی افزونه»).
+  base_url: https://notes.example.com
+
+scopes:
+  required: [records.own]
+
+record_types:
+  - key: note
+    names:
+      fa: یادداشت
+      en: Note
+    # Read by the whole organization, so an add-on reads it also when nobody is behind its call.
+    visibility: organization
+    schema:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 20000 }
+
+ui:
+  app:
+    entry: /app
+
+extensible:
+  # Record types an add-on may read: GET /plugin/v1/bases/com.example.notes/records/note
+  records: [note]
+
+  # What an add-on may ask this plugin to do. Korsi calls
+  # POST {base_url}/korsi/extension/operations/summarize
+  operations:
+    - key: summarize
+      names:
+        fa: خلاصهٔ یک یادداشت
+        en: Summarize a note
+      input_schema:
+        type: object
+        required: [note]
+        additionalProperties: false
+        properties:
+          note: { type: string, description: The note's external_id. }
+      output_schema:
+        type: object
+        required: [summary]
+        properties:
+          summary: { type: string }
+
+  # What this plugin announces. An add-on hears it as the event topic `base.note_saved`.
+  events:
+    - key: note_saved
+      names:
+        fa: یادداشتی ذخیره شد
+        en: A note was saved
+      payload_schema:
+        type: object
+        required: [note]
+        additionalProperties: false
+        properties:
+          note: { type: string }
+
+  # A contract this plugin defines and add-ons fill: here, turning a note into a file's text.
+  # This plugin asks; Korsi calls the add-on at
+  # POST {add-on base_url}/korsi/extension/sockets/exporter/render
+  sockets:
+    - key: exporter
+      names:
+        fa: خروجی‌گیر یادداشت
+        en: A note exporter
+      operations:
+        - key: render
+          names:
+            fa: ساخت متن خروجی
+            en: Render a note
+          input_schema:
+            type: object
+            required: [note]
+            additionalProperties: false
+            properties:
+              note: { type: string }
+          output_schema:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string }
+              media_type: { type: string }

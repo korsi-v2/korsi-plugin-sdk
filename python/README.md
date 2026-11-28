@@ -101,6 +101,29 @@ remember. Make each change under a stable key there -- a record's external id, t
 egress proxy in `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, which `httpx` follows as long as no
 `transport` is given.
 
+## A private database (plugin API 1.12)
+
+A plugin Korsi runs may ask for a database of its own in its manifest -- `runtime.database:
+{size_mb: 1024}` -- and each installation then gets one PostgreSQL database and one role, beside its
+container, that no other installation or plugin can reach (Korsi's ADR-0137). The plugin connects
+to it directly:
+
+```python
+import psycopg
+from korsi_plugin import database_url
+
+with psycopg.connect(database_url()) as db:   # None when the installation has no database
+    db.execute("CREATE TABLE IF NOT EXISTS note (id text PRIMARY KEY, body text)")
+```
+
+`database_url()` joins `KORSI_DATABASE_URL` and `KORSI_DATABASE_PASSWORD`; `database_quota_bytes()`
+reads `KORSI_DATABASE_QUOTA_BYTES`. The role holds at most ten connections, a statement runs for at
+most a minute; past its quota the database is read-only for new sessions until it is back under
+nine tenths. It is backed up with the instance and dropped thirty days after the plugin is removed.
+It is the plugin's working store: what Korsi, Korsyar or another plugin must see is still a record
+or a proposal. Only `instance` placement has one; an `external` plugin keeps its data on its own
+server.
+
 ## Action tools
 
 `register_action` names the handler for each manifest tool with `"kind": "action"`; `action_call`
@@ -204,6 +227,54 @@ uses all of it with FastAPI; the guide is at
 [developers.korsi.ai/docs/guide](https://developers.korsi.ai/docs/guide). Installing it from GitHub
 is in the [repository's README](../README.md#getting-it).
 
+
+## A plugin built on another plugin (plugin API 1.11)
+
+A base opens interfaces in its manifest's `extensible` section; an add-on names them in `requires`
+(ADR-0133). Both ends call Korsi, never each other.
+
+```python
+# The add-on, asking Korsi about its base.
+bases = await korsi.list_bases()  # readiness: ready | missing | inactive | incompatible
+async for note in korsi.iter_base_records("com.example.notes", "note"):
+    ...
+note = await korsi.get_base_record("com.example.notes", "note", "n1")
+answer = await korsi.call_base_operation(
+    "com.example.notes", "summarize", {"input": {"note": "n1"}}
+)
+answer["output"]  # what the base answered, checked against the operation's output_schema
+
+# The base, for the plugins built on it.
+await korsi.announce_event({"key": "note_saved", "payload": {"note": "n1"}})  # at most 8,000 bytes
+fillers = await korsi.socket_fillers("exporter")  # [{plugin_id, names, version, ready}]
+answer = await korsi.call_socket(
+    "exporter", {"plugin": fillers["items"][0]["plugin_id"], "operation": "render", "input": {}}
+)
+
+# POST /korsi/extension/operations/{key} -- on the base: an add-on asks for an operation.
+installation, call = await plugin.operation_call(key, raw_body, headers.get(SIGNATURE_HEADER))
+# POST /korsi/extension/sockets/{socket}/{operation} -- on the add-on: its base asks.
+installation, call = await plugin.socket_call(
+    socket, operation, raw_body, headers.get(SIGNATURE_HEADER)
+)
+korsi = plugin.client(installation, call.handle)  # the person behind the call, or the plugin itself
+return {"output": {...}}  # within ten seconds
+```
+
+`call` is a `CarriedCall`: `operation`, `input` (already checked against the interface's
+`input_schema`), `caller` (`plugin_id`, `installation_id`, `version`), `user_id` and `handle` -- the
+person behind the call *in this installation*, or `None` for both when the other plugin asks as
+itself -- `permissions`, `api_base`, `locale`, and for a socket call `base` and `socket`. Both
+helpers refuse a body that names another operation or socket than the address
+(`MalformedRequest`), since the signature does not cover the path, and raise `Unprovisioned` for an
+installation the plugin has no credential for. An add-on hears a base's event through
+`plugin.event(...)` like any other: `event.topic == BASE_EVENT_PREFIX + "note_saved"`, with
+`event.data == {"base": ..., "payload": ...}`. On a person's handle an add-on reads the base's
+records as that person may; as itself, only records the whole organization sees. The refusals are
+`Code.BASE_MISSING`, `BASE_INACTIVE` (the base is suspended: nothing is removed, ask again later),
+`BASE_INCOMPATIBLE`, `BASE_NOT_DECLARED`, `INTERFACE_UNKNOWN`, `INTERFACE_INVALID` and
+`EXTENSION_CALL_FAILED`. A runnable-looking pair is in
+[`examples/base-and-addon`](../examples/base-and-addon).
 
 ## Feeds: the organization's own systems writing your records (plugin API 1.8)
 
