@@ -95,6 +95,7 @@ class ExtensibleSpec(TypedDict):
     operations: NotRequired[list[OperationSpec]]
     events: NotRequired[list[ExtensionEventSpec]]
     sockets: NotRequired[list[SocketSpec]]
+    pickers: NotRequired[list[PickerSpec]]
 
 
 class ExtensionEventSpec(TypedDict):
@@ -144,6 +145,13 @@ class LocalizedText(TypedDict):
     ar: NotRequired[str | None]
 
 
+class MeetingHandOffSpec(TypedDict):
+    """Work said in a meeting the plugin hosts that is not the organization's to do (ADR-0143)."""
+
+    names: LocalizedText
+    description: NotRequired[LocalizedText | None]
+
+
 class OperationSpec(TypedDict):
     """One thing that may be asked through an interface: its name, and the shape of what goes in"""
 
@@ -184,6 +192,15 @@ class PermissionSpec(TypedDict):
     default_roles: NotRequired[list[str]]
 
 
+class PickerSpec(TypedDict):
+    """A page of the base's where a person picks one of its records for an add-on (ADR-0144)."""
+
+    key: str
+    names: LocalizedText
+    description: NotRequired[LocalizedText | None]
+    path: str
+
+
 class PlanSpec(TypedDict):
     """A plan the plugin sells: an amount of MU and what each service costs from it."""
 
@@ -218,6 +235,7 @@ class PluginManifest(TypedDict):
     tools: NotRequired[list[ToolSpec]]
     specialists: NotRequired[list[SpecialistSpec]]
     ui: NotRequired[UiSpec]
+    meeting_hand_off: NotRequired[MeetingHandOffSpec | None]
     settings_schema: NotRequired[dict[str, Any] | None]
     connections: NotRequired[list[ConnectionSpec]]
     feeds: NotRequired[list[FeedSpec]]
@@ -251,6 +269,8 @@ class RequirementSpec(TypedDict):
     operations: NotRequired[list[str]]
     events: NotRequired[list[str]]
     fills: NotRequired[list[str]]
+    pickers: NotRequired[list[str]]
+    optional: NotRequired[bool]
 
 
 class RuntimeSpec(TypedDict):
@@ -364,6 +384,7 @@ __all__ = [
     "FeedUpsert",
     "FieldSpec",
     "LocalizedText",
+    "MeetingHandOffSpec",
     "OperationSpec",
     "OutputKind",
     "OutputRecipients",
@@ -373,6 +394,7 @@ __all__ = [
     "PanelSpec",
     "PermissionLevel",
     "PermissionSpec",
+    "PickerSpec",
     "Placement",
     "PlanPeriod",
     "PlanSpec",

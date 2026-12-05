@@ -86,6 +86,7 @@ export interface ExtensibleSpec {
   operations?: Array<OperationSpec>;
   events?: Array<ExtensionEventSpec>;
   sockets?: Array<SocketSpec>;
+  pickers?: Array<PickerSpec>;
 }
 
 /** Something a base announces to the plugins built on it. */
@@ -130,6 +131,12 @@ export interface LocalizedText {
   ar?: string | null;
 }
 
+/** Work said in a meeting the plugin hosts that is not the organization's to do (ADR-0143). */
+export interface MeetingHandOffSpec {
+  names: LocalizedText;
+  description?: LocalizedText | null;
+}
+
 /** One thing that may be asked through an interface: its name, and the shape of what goes in */
 export interface OperationSpec {
   key: string;
@@ -166,6 +173,14 @@ export interface PermissionSpec {
   default_roles?: Array<string>;
 }
 
+/** A page of the base's where a person picks one of its records for an add-on (ADR-0144). */
+export interface PickerSpec {
+  key: string;
+  names: LocalizedText;
+  description?: LocalizedText | null;
+  path: string;
+}
+
 /** A plan the plugin sells: an amount of MU and what each service costs from it. */
 export interface PlanSpec {
   key: string;
@@ -198,6 +213,7 @@ export interface PluginManifest {
   tools?: Array<ToolSpec>;
   specialists?: Array<SpecialistSpec>;
   ui?: UiSpec;
+  meeting_hand_off?: MeetingHandOffSpec | null;
   settings_schema?: Record<string, unknown> | null;
   connections?: Array<ConnectionSpec>;
   feeds?: Array<FeedSpec>;
@@ -229,6 +245,8 @@ export interface RequirementSpec {
   operations?: Array<string>;
   events?: Array<string>;
   fills?: Array<string>;
+  pickers?: Array<string>;
+  optional?: boolean;
 }
 
 /** Where the plugin's code runs, and how Korsi reaches it (section 17). */

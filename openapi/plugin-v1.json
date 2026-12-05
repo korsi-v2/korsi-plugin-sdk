@@ -3,7 +3,7 @@
   "info": {
     "title": "Korsi plugin API",
     "description": "``/plugin/v1`` -- the plugin plane: what an installed plugin calls (section 9).\n\n**Its own plane, with its own contract.** ``/api/v1`` changes with every release of the web app and\nis not a promise to anybody outside this repository; this plane is versioned, documented in its own\nOpenAPI (``/plugin/v1/openapi.json``) and kept compatible for a major version. It is also the only\nplace a plugin can write: its own records, its proposals, its sources and its wallet.\n\n**The organization's data is here too** (:mod:`.data`, ADR-0062): its structure, cases, actions,\ndecisions, meetings, documents, calendar and memory, read through the domains' own reads with the\nplugin's principal -- so an organization's plugin reads what the organization lets a plugin read,\nand a plugin on a person's behalf reads no more than that person. Korsi's MCP server serves the\nsame reads as tools, with the same credential, for a plugin that thinks in tools.\n\n**Who is calling** is :mod:`.calling`'s.\n\n**Budgets.** Every route spends one request from one of the installation's five budgets -- reads,\nwrites, sources, proposals, models (:mod:`.limits`) -- before it opens a session, and past one it\nis answered ``429`` with ``Retry-After``.\n",
-    "version": "1.12"
+    "version": "1.13"
   },
   "paths": {
     "/plugin/v1/installation": {
@@ -1600,6 +1600,25 @@
             "description": "Only the work a plugin's accepted proposals created, by the plugin's id -- your own, to read back what people accepted from you."
           },
           {
+            "name": "meeting_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the work promoted from this meeting's wrap-up. The meeting must be one the caller may see (and `meetings.read`); one it may not answers `meeting.not_found`.",
+              "title": "Meeting Id"
+            },
+            "description": "Only the work promoted from this meeting's wrap-up. The meeting must be one the caller may see (and `meetings.read`); one it may not answers `meeting.not_found`."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -2534,6 +2553,66 @@
         }
       }
     },
+    "/plugin/v1/documents/{document_id}/sent": {
+      "get": {
+        "tags": [
+          "plugin",
+          "plugin: documents"
+        ],
+        "summary": "The links a document's file was sent with",
+        "description": "Under `documents.read` (ADR-0142): each link's recipient by name, when it was sent and by whom, its expiry or withdrawal, and when its recipient first and last opened it. Never a token. `404` for a document the caller may not see.",
+        "operationId": "get_document_sent_plugin_v1_documents__document_id__sent_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSent"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/plugin/v1/mail": {
       "get": {
         "tags": [
@@ -3364,6 +3443,96 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LiveTranscript"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "request.rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/v1/meetings/{meeting_id}/handed-items": {
+      "get": {
+        "tags": [
+          "plugin",
+          "plugin: meetings"
+        ],
+        "summary": "The work a meeting I host handed to me",
+        "description": "Needs `meetings.host`. The task rows of this meeting's wrap-up the person marked as this plugin's work (`meeting_hand_off`, ADR-0143) -- each as they left it, never made a Korsi action. Announced one by one as `meeting.item.handed` (thin: the meeting, and `item_id`). Only for a meeting this installation hosts, as itself or for a person who may see it; any other is `404 plugin.meeting_not_hosted`.",
+        "operationId": "handed_items_plugin_v1_meetings__meeting_id__handed_items_get",
+        "parameters": [
+          {
+            "name": "meeting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meeting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandedItems"
                 }
               }
             }
@@ -5315,6 +5484,14 @@
             },
             "type": "array",
             "title": "Fills",
+            "default": []
+          },
+          "pickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pickers",
             "default": []
           }
         },
@@ -7842,6 +8019,125 @@
         "type": "object",
         "title": "DocumentPage"
       },
+      "DocumentSent": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSentLink"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id"
+        ],
+        "title": "DocumentSent",
+        "description": "``GET /plugin/v1/documents/{id}/sent``: every link its file was sent with, newest first."
+      },
+      "DocumentSentLink": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "first_viewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Viewed At"
+          },
+          "last_viewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Viewed At"
+          },
+          "view_count": {
+            "type": "integer",
+            "title": "View Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "expires_at",
+          "active"
+        ],
+        "title": "DocumentSentLink",
+        "description": "One link a document's file was sent with (ADR-0142). Never its token."
+      },
       "DocumentText": {
         "properties": {
           "document_id": {
@@ -8130,6 +8426,110 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HandedItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "meeting_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Meeting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "owner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Label"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute"
+          },
+          "handed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed By"
+          },
+          "handed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "meeting_id",
+          "title",
+          "handed_at"
+        ],
+        "title": "HandedItem",
+        "description": "A task row of a hosted meeting's wrap-up that went to this plugin (ADR-0143).\n\nAs the person left it when they confirmed: the work, who owes it as the row named them (a name,\nnever a colleague's id: the work is not the organization's), its day, and the words it came\nfrom. It is the plugin's from here: Korsi made no action of it and keeps it only as the record\nof having handed it."
+      },
+      "HandedItems": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HandedItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "HandedItems",
+        "description": "``GET /plugin/v1/meetings/{id}/handed-items``: every row handed to this installation, in the\norder they were handed."
+      },
       "HoldStatus": {
         "type": "string",
         "enum": [
@@ -8244,6 +8644,42 @@
           },
           "recording": {
             "$ref": "#/components/schemas/HostedRecording"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "agenda": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agenda"
           }
         },
         "additionalProperties": false,

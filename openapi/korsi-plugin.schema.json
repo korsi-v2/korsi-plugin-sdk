@@ -329,6 +329,15 @@
           "maxItems": 30,
           "title": "Sockets",
           "type": "array"
+        },
+        "pickers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PickerSpec"
+          },
+          "maxItems": 30,
+          "title": "Pickers",
+          "type": "array"
         }
       },
       "title": "ExtensibleSpec",
@@ -590,6 +599,31 @@
       "title": "LocalizedText",
       "type": "object"
     },
+    "MeetingHandOffSpec": {
+      "additionalProperties": false,
+      "description": "Work said in a meeting the plugin hosts that is not the organization's to do (ADR-0143).\n\nIn the wrap-up of such a meeting each task row offers one more choice, named by ``names``\n(«کار مشتری», \"The customer's\"): marked so, the row is not made a Korsi action. Korsi keeps\nwhat it handed and to whom, tells the host installation (``meeting.item.handed``, thin), and\nthe plugin reads the row at ``GET /plugin/v1/meetings/{id}/handed-items`` and keeps it as its\nown record from then on. Only the hosting installation is ever told; another plugin's meeting\noffers nothing.",
+      "properties": {
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "title": "MeetingHandOffSpec",
+      "type": "object"
+    },
     "OperationSpec": {
       "additionalProperties": false,
       "description": "One thing that may be asked through an interface: its name, and the shape of what goes in\nand what comes back. Korsi checks both against these before it carries either on.",
@@ -811,6 +845,44 @@
         "level"
       ],
       "title": "PermissionSpec",
+      "type": "object"
+    },
+    "PickerSpec": {
+      "additionalProperties": false,
+      "description": "A page of the base's where a person picks one of its records for an add-on (ADR-0144).\n\nKorsi shows it in a dialog over the add-on's page, framed like any of the base's pages, and\ntells it who asks (``pick`` in the Bridge's ``korsi:init``). The page answers with the record\n(``korsi:pick.done``) or with nothing; Korsi hands that answer to the add-on's page. Whatever\nthe base keeps about the choice -- the link between the two -- it keeps under its own record.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "path": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^/[A-Za-z0-9/_\\-.]*$",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "names",
+        "path"
+      ],
+      "title": "PickerSpec",
       "type": "object"
     },
     "Placement": {
@@ -1088,6 +1160,20 @@
           "maxItems": 30,
           "title": "Fills",
           "type": "array"
+        },
+        "pickers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Pickers",
+          "type": "array"
+        },
+        "optional": {
+          "default": false,
+          "title": "Optional",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1711,6 +1797,17 @@
     },
     "ui": {
       "$ref": "#/$defs/UiSpec"
+    },
+    "meeting_hand_off": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MeetingHandOffSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "settings_schema": {
       "anyOf": [

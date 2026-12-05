@@ -154,8 +154,9 @@ loader; the runtime is imported at run time from the Korsi framing the page
 same goes for the fonts (`<korsi>/sdk/fonts/`). A test imports Korsi's own runtime file from the
 `korsi-app` checkout beside this one and holds the types to it. Functions a newer Korsi added are
 in `OPTIONAL_BRIDGE_FUNCTIONS` -- `openProposal`, `pickFile`, `showInKorsi`, `openApp`,
-`onMeetingLive`, `renewCredential`, `setTitle` -- and a page checks for each before offering what
-needs it.
+`onMeetingLive`, `renewCredential`, `setTitle`, `keepDocument`, `sendDocument`, `pickRecord`,
+`pickContext`, `pickDone`, `pickCancel` -- and a page checks for each before offering what needs
+it.
 
 ## Three rules a plugin Korsi runs lives by
 

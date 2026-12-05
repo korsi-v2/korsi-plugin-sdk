@@ -31,6 +31,11 @@ export const MESSAGES = Object.freeze({
   meetingLive: 'korsi:meeting.live',
   credentialRenew: 'korsi:credential.renew',
   title: 'korsi:title',
+  keepDocument: 'korsi:keep.document',
+  sendDocument: 'korsi:send.document',
+  pickRecord: 'korsi:pick.record',
+  pickDone: 'korsi:pick.done',
+  pickCancel: 'korsi:pick.cancel',
 } as const);
 
 export type MessageName = keyof typeof MESSAGES;
@@ -124,6 +129,26 @@ export interface KorsiRecordContext {
   title: string | null;
 }
 
+/** Text in Korsi's languages, as a plugin's manifest writes it: at least one of the three. */
+export interface LocalizedText {
+  fa?: string | null;
+  en?: string | null;
+  ar?: string | null;
+}
+
+/**
+ * On a base plugin's page that Korsi framed as one of its pickers (`extensible.pickers`, ADR-0144):
+ * who asks, which picker, and what for. Absent on every other page.
+ */
+export interface PickContext {
+  /** The add-on whose page asked (`pickRecord`). */
+  requester: { plugin_id: string; installation_id: string; names: LocalizedText | null };
+  /** The picker's key, as the base's manifest names it. */
+  picker: string;
+  /** The add-on's record the pick is for, when it named one: say it on the page. */
+  subject: { id: string; title: string } | null;
+}
+
 /** `korsi:init`: who, where and how. Sent after `korsi:ready`, and again whenever any of it changes. */
 export interface KorsiContext {
   /** The person's language: `fa`, `en`, `ar`. */
@@ -145,6 +170,8 @@ export interface KorsiContext {
   /** The record in context, for a panel; absent for the app. */
   context?: KorsiRecordContext | null;
   handle: KorsiHandle | null;
+  /** Only on a base's page framed as a picker (ADR-0144): who asks and what for. */
+  pick?: PickContext;
 }
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
@@ -207,6 +234,61 @@ export interface PickedFile {
   size: number | null;
   /** What Korsi read the file as, when it knows: for showing, never for trusting. */
   media_type: string | null;
+}
+
+/** What the person may keep for the plugin in Korsi's file picker (`keepDocument`). */
+export interface KeepDocumentOptions {
+  /** Several files at once. */
+  multiple?: boolean;
+  /** Media types or extensions the picker offers (`application/pdf`, `.docx`, `image/*`); at most 20. */
+  accept?: string[];
+  /** A folder under the plugin's own, one name deep (a customer's name); at most 100 characters. */
+  subfolder?: string;
+}
+
+/**
+ * A document Korsi kept for this plugin, from files the person chose: in the plugin's own folder
+ * in Documents, kept unread -- never extracted, analysed or remembered (ADR-0141). The plugin's
+ * server reads it with `documents.read`.
+ */
+export interface KeptDocument {
+  document_id: string;
+  file_name: string;
+  mime_type: string | null;
+  /** The folder it is in: `<plugins folder>/<plugin name>[/<subfolder>]`, in the organization's language. */
+  path: string;
+}
+
+/** One link Korsi made in its send dialog (`sendDocument`). Never its token: the person copies it there. */
+export interface SentDocumentLink {
+  id: string;
+  recipient: string;
+  expires_at: string;
+}
+
+/** What `sendDocument` resolves with once the person sent it. */
+export interface SentDocument {
+  links: SentDocumentLink[];
+}
+
+/** Which base's picker to open (`pickRecord`), named in this plugin's `requires`. */
+export interface PickRecordOptions {
+  /** The base's plugin id. */
+  plugin: string;
+  /** The picker's key in the base's `extensible.pickers`. */
+  picker: string;
+  /** This plugin's record the pick is for, for the base's page to say. */
+  subject?: { id: string; title: string };
+}
+
+/** A base's record the person picked for this plugin. The base keeps the link on its side. */
+export interface PickedRecord {
+  id: string;
+  title: string;
+  /** The base's plugin id. */
+  plugin: string;
+  /** The picker's key. */
+  picker: string;
 }
 
 /** One of Korsi's own pages a plugin may send the person to (`showInKorsi`). */
@@ -355,6 +437,38 @@ export interface KorsiBridge {
    * has no title to show.
    */
   setTitle?(title: string | null): void;
+  /**
+   * Korsi's own file picker, for documents: the person uploads or picks files, and Korsi keeps each
+   * as a document in this plugin's own folder (and `subfolder`), unread -- no extraction, analysis
+   * or memory (ADR-0141). A plugin has no scope that writes documents; this is its only way to one.
+   * The installation must hold `documents.read`. `[]` when the person closed the picker. Optional.
+   */
+  keepDocument?(options?: KeepDocumentOptions): Promise<KeptDocument[]>;
+  /**
+   * Korsi's own send dialog for a document: a link for each recipient (ADR-0142), the names given
+   * filled in and the person's to change. The links are shown there to copy; the plugin is told
+   * their names and expiry, never their tokens. Null when the person closed it unsent. Optional.
+   */
+  sendDocument?(
+    documentId: string,
+    options?: { recipients?: string[] }
+  ): Promise<SentDocument | null>;
+  /**
+   * The person picks one of a base plugin's records for this add-on, in the base's own picker page
+   * framed in Korsi's dialog (ADR-0144). The picker must be named in this plugin's `requires`;
+   * a base not installed or not usable rejects with `failed` and the refusal's code as its message
+   * (`plugin.base_missing`, `plugin.base_inactive`, ...). Null when nothing was picked. Optional.
+   */
+  pickRecord?(options: PickRecordOptions): Promise<PickedRecord | null>;
+  /** On a base's page framed as a picker: who asks and what for; null elsewhere. Optional. */
+  pickContext?(): PickContext | null;
+  /**
+   * On a base's page framed as a picker: the person picked this record. Keep the link on your side
+   * first; Korsi closes its dialog and answers the add-on. Heard from a picker's frame only. Optional.
+   */
+  pickDone?(id: string, title: string): void;
+  /** On a picker's page: nothing was picked; the add-on is told null. Optional. */
+  pickCancel?(): void;
 }
 
 /** The runtime's functions, for checking a loaded module is the Bridge. */
@@ -385,4 +499,10 @@ export const OPTIONAL_BRIDGE_FUNCTIONS = Object.freeze([
   'onMeetingLive',
   'renewCredential',
   'setTitle',
+  'keepDocument',
+  'sendDocument',
+  'pickRecord',
+  'pickContext',
+  'pickDone',
+  'pickCancel',
 ] as const satisfies ReadonlyArray<keyof KorsiBridge>);
